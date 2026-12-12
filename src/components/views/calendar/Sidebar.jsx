@@ -1,31 +1,22 @@
 import {Text, Box} from "@chakra-ui/react";
 import {useState, useEffect} from "react";
-import { getEvents2, getEventTypes } from "../../../api/api";
 import EventKey from "./EventKey";
 
-const CalendarSidebar = ({ daySelected}) => {
-    const [events, setEvents] = useState([]);
-    const [eventTypes, setEventTypes] = useState([]);
-
-    // Fetch event types once
-    useEffect(() => {
-        getEventTypes()
-            .then(res => {
-                setEventTypes(res.data);
-            })
-            .catch(() => setEventTypes([]));
-    }, []);
+const CalendarSidebar = ({ daySelected, calendar }) => {
+    const { eventTypes } = calendar;
+    const [selected, setSelected] = useState({ day: null, events: [] });
+    const day = daySelected.toISOString().slice(0, 10);
+    const events = selected.day === day ? selected.events : [];
 
     useEffect(() => {
-        if (!daySelected) return;
-        const start = daySelected instanceof Date ? daySelected.toISOString().slice(0, 10) : String(daySelected);
-        const end = start;
-        getEvents2(start, end)
-            .then(res => {
-                setEvents(res.data);
-            })
-            .catch(() => setEvents([]));
-    }, [daySelected]);
+        // The selected day stays selected when you move to another month. That month's data doesn't
+        // cover it, so keep the events we already found.
+        if (!calendar.start || day < calendar.start || day > calendar.end) return;
+        const onDay = calendar.events.filter(event =>
+            event.startDate.slice(0, 10) <= day && event.endDate.slice(0, 10) >= day
+        );
+        setSelected({ day, events: onDay });
+    }, [day, calendar]);
 
     // Utility to lighten color
     function lightenColor(color, percent) {
@@ -76,7 +67,7 @@ const CalendarSidebar = ({ daySelected}) => {
                             })
                         )}
                     </Box>
-                    <EventKey />
+                    <EventKey eventTypes={eventTypes} />
                 </Box>
             )}
         </>

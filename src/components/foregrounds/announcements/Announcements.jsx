@@ -12,29 +12,23 @@ import {
   Text,
   useDisclosure,
 } from "@chakra-ui/react";
-import { getAnnouncements } from "../../../api/api";
+import { useLiveData } from "../../../hooks/useLiveData";
 
 // creates the announcements component, which displays important messages to the user, from the admin app. Idk how this works ngl, but it works.
 
 const Announcements = () => {
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [message, setMessage] = useState(null);
+  const { announcement } = useLiveData();
 
+  // Show each announcement once. Also runs when a new one arrives while the app is open.
   useEffect(() => {
-    getAnnouncements().then((res) => {
-      console.log(res.data);
-      if (
-        localStorage.getItem("announcement") !== res.data._id &&
-        res.data._id
-      ) {
-        if (res.data) {
-          setMessage(res.data);
-          onOpen();
-          localStorage.setItem("announcement", res.data._id);
-        }
-      }
-    });
-  }, []);
+    if (announcement?._id && localStorage.getItem("announcement") !== announcement._id) {
+      setMessage(announcement);
+      onOpen();
+      localStorage.setItem("announcement", announcement._id);
+    }
+  }, [announcement, onOpen]);
 
   if (message) {
     return (

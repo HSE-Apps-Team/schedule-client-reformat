@@ -1,6 +1,5 @@
 import { Text, Box } from "@chakra-ui/react";
 import { useState, useEffect } from "react";
-import { getDayCache } from "../../../api/api";
 
 // Day type colors as defined in Calendar.jsx
 const DAY_COLORS = {

@@ -1,43 +1,24 @@
-import {getWeather} from "../../../api/api";
-import { useState, useEffect } from 'react'
+import { useEffect } from 'react'
+import { useForecast, useLiveData } from "../../../hooks/useLiveData";
 import CurrentWeather from "./CurrentWeather";
 import Forecast from "./Forecast";
 
 import {Box, Text} from "@chakra-ui/react"
 
 // Weather component displays current weather and forecast
-// It fetches weather data from the API and manages loading and error states
+// The data comes from useLiveData, which is shared with the rest of the app
 // i think it is good, but could use some improvements
 
 const Weather = ({loading, setLoading}) => {
     // Weather component logic
 
-    const [weather, setWeather] = useState(null);
-    const [error, setError] = useState(null);
-    const [isLoading, setIsLoading] = useState(true);
-
-     const fetchWeatherData = () => {
-            getWeather()
-                .then(response => {
-                    console.log('Full weather response:', response.data);
-                    const data = response.data.properties?.periods;
-                    setWeather(data);
-                    setLoading(false);
-                    setIsLoading(false);
-                    console.log('Weather periods:', data);
-                    console.log('First period:', data?.[0]);
-                })
-                .catch(err => {
-                    console.error('Weather API error:', err);
-                    setError('Failed to load weather data');
-                    setLoading(false);
-                    setIsLoading(false);
-                });
-        };
+    const { weather: response, error } = useLiveData();
+    const weather = useForecast();
+    const isLoading = !response && !error;
 
     useEffect(() => {
-        fetchWeatherData();
-    }, []);
+        if (!isLoading) setLoading(false);
+    }, [isLoading, setLoading]);
 
     // Don't render content while still loading
     if (isLoading) {
@@ -48,7 +29,7 @@ const Weather = ({loading, setLoading}) => {
         return (
             <Box height={"100%"} display="flex" alignItems="center" justifyContent="center">
                 <Text color="red.500" textAlign="center">
-                    {error}
+                    Failed to load weather data
                 </Text>
             </Box>
         );
@@ -79,7 +60,7 @@ const Weather = ({loading, setLoading}) => {
                 </>
             ) : (
                 <Box display="flex" alignItems="center" justifyContent="center" height="100%">
-                    <Text>No weather data available (weather: {weather ? 'exists but empty' : 'null'})</Text>
+                    <Text>No weather data available</Text>
                 </Box>
             )}
         </Box>

@@ -1,57 +1,36 @@
 import axios from "axios";
 
+// Set in .env. No trailing slash.
 const url = process.env.REACT_APP_API_URL;
 
-// const url = "https://schedule-client-api-hseapps-cfe02dc7f426.herokuapp.com";
-// const url = "http://localhost:5000"
+// Give up on a request that hangs, so it can't block later update checks
+const TIMEOUT = 20000;
 
-// const url = "http://localhost:5000";
-const newsUrl = "https://hsenews.com/wp-json/wp/v2/posts/?categories=493";
+// Don't call these straight from a component, or every component makes its own request.
+// Use useLiveData (schedule, announcement, break clock, weather) or useCalendar instead.
 
-export const getSchedule = () => {
-  return axios.get(`${url}/schedules`);
-};
-export const getAnnouncements = () => {
-  return axios.get(`${url}/announcements`);
-};
-export const getLunch = () => {
-  return axios.get(`${url}/schedules/lunch`);
+// Everything except the calendar, in one request. Pass the version when fetching a change,
+// so the API's cache can't answer with the copy from before it.
+export const getLiveData = (version) => {
+  return axios.get(`${url}/sync`, { params: { v: version }, timeout: TIMEOUT });
 };
 
-export const getNewsCasts = () => {
-  return axios.get(newsUrl);
+// Only the version, to check whether anything changed
+export const getLiveVersion = () => {
+  return axios.get(`${url}/sync/version`, { timeout: TIMEOUT });
 };
 
-export const getCalendar = () => {
-  console.log("getting calendar");
-  return axios.get(`${url}/announcements/calendar`);
-};
-export const getClock = () => {
-  return axios.get(`${url}/announcements/breakclock`);
+// Day types, events and event types for a date range (YYYY-MM-DD), in one request
+export const getCalendarRange = (start, end) => {
+  return axios.get(`${url}/sync/calendar`, { params: { start, end }, timeout: TIMEOUT });
 };
 
+// List of official calendar images
 export const getCalendar2 = () => {
   return axios.get(`${url}/announcements/calendar2`);
 };
 
-export const getWeather = () => {
-  return axios.get(`${url}/weather`);
-};
-
-export const getEvents2 = (start, end) => {
-  return axios.get(`${url}/calendar/events`, {
-    params: { start, end }
-  });
-};
-
-// Fetch event types (with colors)
-export const getEventTypes = () => {
-  return axios.get(`${url}/calendar/event_types`);
-};
-
-// Fetch day cache
-export const getDayCache = (start, end) => {
-  return axios.get(`${url}/calendar/day_cache`, {
-    params: { start, end }
-  });
+// Only used by the deprecated lunch view
+export const getLunch = () => {
+  return axios.get(`${url}/schedules/lunch`);
 };

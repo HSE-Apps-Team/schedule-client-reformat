@@ -1,34 +1,16 @@
-import { g, s } from "framer-motion/client";
-import { getWeather } from "../../../../api/api";
+import { useForecast } from "../../../../hooks/useLiveData";
 import {Text, Box} from "@chakra-ui/react";
 
-import { useEffect, useState } from "react";
 import { getIconForWeather } from "../../../utilities/Weather";
 
 // adds little temp and weather icon to the navbar. Just a little QoL addition.
 
 const Weather = () => {
-    const [weather, setWeather] = useState(null);
-
-
-
-    const fetchWeatherData = () => {
-        getWeather().then(response => {
-            const data = response.data.properties.periods[0];
-
-            const simple_weather = {
-                temperature: data.temperature,
-                icon: getIconForWeather(data.shortForecast, data.isDaytime)
-            };
-
-            setWeather(simple_weather);
-
-        });
+    const now = useForecast()?.[0];
+    const weather = now && {
+        temperature: now.temperature,
+        icon: getIconForWeather(now.shortForecast, now.isDaytime)
     };
-
-    useEffect(() => {
-        fetchWeatherData();
-    }, []);
 
     return (
         <>
