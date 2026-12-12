@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { getClock } from "../api/api";
+import { useLiveData } from "./useLiveData";
 
 // This makes a really good version of settings 
 // so that you can just call the hook, get the settings object, and get settings immediately. 
@@ -49,28 +49,28 @@ export const SettingsProvider = ({ children }) => {
     });
     const [breakClockConfetti, setBreakClockConfetti] = useState(false);
 
+    const { breakClock } = useLiveData();
+    const breakEnd = breakClock?.End_Date;
+
+    // Turn the confetti on when the break clock runs out. Only uses the local clock, no requests.
     useEffect(() => {
-        const syncBreakClock = async () => {
-            try {
-                const response = await getClock();
-                const endDate = response?.data?.End_Date;
+        const endTime = new Date(breakEnd).getTime();
+        if (!breakEnd || Number.isNaN(endTime)) {
+            setBreakClockConfetti(false);
+            return;
+        }
 
-                if (!endDate) {
-                    setBreakClockConfetti(false);
-                    return;
-                }
-
-                setBreakClockConfetti(Date.now() >= new Date(endDate).getTime());
-            } catch (error) {
-                console.error(error);
-            }
+        let timerId;
+        const update = () => {
+            const remaining = endTime - Date.now();
+            setBreakClockConfetti(remaining <= 0);
+            // Browsers can't time more than about 24 days, so wait at most a day at once
+            if (remaining > 0) timerId = setTimeout(update, Math.min(remaining, 24 * 60 * 60 * 1000));
         };
+        update();
 
-        syncBreakClock();
-        const intervalId = setInterval(syncBreakClock, 15000);
-
-        return () => clearInterval(intervalId);
-    }, []);
+        return () => clearTimeout(timerId);
+    }, [breakEnd]);
 
     useEffect(() => {
         localStorage.setItem("settings", JSON.stringify(settings));

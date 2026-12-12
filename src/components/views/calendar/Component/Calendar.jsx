@@ -1,8 +1,6 @@
 
-import { useEffect, useState } from "react";
 import { Box, Text } from "@chakra-ui/react";
 import CalendarDay from "./Day";
-import { getDayCache, getEvents2, getEventTypes } from "../../../../api/api";
 
 import { useDeviceType } from "../../../../hooks/useDeviceType";
 
@@ -26,50 +24,19 @@ function getDayTypeColor(dayType) {
 }
 
 
-const Calendar = ({ month, year, daySelected, setDaySelected }) => {
-    const [dayCache, setDayCache] = useState([]);
-    const [eventsByDate, setEventsByDate] = useState({});
-    const [eventTypes, setEventTypes] = useState([]);
+const Calendar = ({ calendar, month, year, daySelected, setDaySelected }) => {
+    const { dayCache, events, eventTypes } = calendar;
+
+    // Group events by the date part of startDate (YYYY-MM-DD)
+    const eventsByDate = {};
+    events.forEach(event => {
+        const isoDate = event.startDate?.slice(0, 10);
+        if (!isoDate) return;
+        if (!eventsByDate[isoDate]) eventsByDate[isoDate] = [];
+        eventsByDate[isoDate].push(event);
+    });
 
     const { deviceType } = useDeviceType();
-
-    useEffect(() => {
-        // Get the full range for the calendar grid (including prev/next month days)
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
-        const firstDay = new Date(year, month, 1).getDay();
-        const daysInPrevMonth = new Date(year, month, 0).getDate();
-        const totalCells = 42;
-        const gridStart = new Date(year, month, 1 - firstDay);
-        const gridEnd = new Date(year, month, daysInMonth + (totalCells - (firstDay + daysInMonth)));
-        const startStr = gridStart.toISOString().slice(0, 10);
-        const endStr = gridEnd.toISOString().slice(0, 10);
-        getDayCache(startStr, endStr)
-            .then(res => setDayCache(res.data))
-            .catch(() => setDayCache([]));
-
-        // Fetch events for the visible range
-        getEvents2(startStr, endStr)
-            .then(res => {
-                // Group events by startDate (ISO date string, YYYY-MM-DD)
-                const grouped = {};
-                res.data.forEach(event => {
-                    // Use only the date part (not time) for grouping
-                    const isoDate = event.startDate ? event.startDate.slice(0, 10) : undefined;
-                    if (!isoDate) return;
-                    if (!grouped[isoDate]) grouped[isoDate] = [];
-                    grouped[isoDate].push(event);
-                });
-                console.log('Fetched events:', res.data);
-                console.log('Grouped eventsByDate:', grouped);
-                setEventsByDate(grouped);
-            })
-            .catch(() => setEventsByDate({}));
-
-        // Fetch event types for color mapping
-        getEventTypes()
-            .then(res => setEventTypes(res.data))
-            .catch(() => setEventTypes([]));
-    }, [month, year]);
 
     // Map dayCache to lookup by date string
     const dayTypeMap = {};
@@ -89,9 +56,6 @@ const Calendar = ({ month, year, daySelected, setDaySelected }) => {
     function getEventColorsForDate(dateStr) {
         const events = eventsByDate[dateStr] || [];
         const colors = events.map(event => getTypeColor(event.eventType));
-        if (colors.length > 0) {
-            console.log(`Event colors for ${dateStr}:`, colors);
-        }
         return colors;
     }
 

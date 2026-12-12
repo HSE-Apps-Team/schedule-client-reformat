@@ -4,26 +4,22 @@ import { useEffect, useState } from "react";
 import CalendarNavbar from "./Navbar";
 import Calendar from "./Component/Calendar";
 import CalendarSidebar from "./Sidebar";
-import EventKey from "./EventKey";
 import { useDeviceType } from "../../../hooks/useDeviceType";
+import { useCalendar } from "../../../hooks/useCalendar";
 
 import CalendarSelector from "./Images"
 import DayKey from "./DayKey";
 const CalendarView = ({ loading, setLoading }) => {
     const { view, setView } = useState(0);
     const { deviceType } = useDeviceType();
-    const [month, setMonth] = useState("");
-    const [daySelected, setDaySelected] = useState("");
-    const [year, setYear] = useState("");
+    const [month, setMonth] = useState(() => new Date().getMonth());
+    const [daySelected, setDaySelected] = useState(() => new Date());
+    const [year] = useState(() => new Date().getFullYear());
+    const calendar = useCalendar(year, month); // one request, shared by everything below
 
     useEffect(() => {
-        const currentDate = new Date();
-        setMonth(currentDate.getMonth());
-        setYear(currentDate.getFullYear());
-        setDaySelected(currentDate);
-
         setLoading(false);
-    }, []);
+    }, [setLoading]);
     
 
     if (false)  {
@@ -58,7 +54,7 @@ const CalendarView = ({ loading, setLoading }) => {
                     width={"100%"}
                     boxSizing={"border-box"}
                 >
-                    <Calendar month={month} year={year} daySelected={daySelected} setDaySelected={setDaySelected} />
+                    <Calendar calendar={calendar} month={month} year={year} daySelected={daySelected} setDaySelected={setDaySelected} />
                     <Box
                         display={"flex"}
                         justifyContent={"space-around"}
@@ -66,7 +62,7 @@ const CalendarView = ({ loading, setLoading }) => {
                         marginTop={2}
                         paddingX={2}
                     >
-                        <CalendarSidebar daySelected={daySelected} month={month} year={year} />
+                        <CalendarSidebar daySelected={daySelected} calendar={calendar} />
                         <DayKey />
                     </Box>
                 </Box>
@@ -86,7 +82,7 @@ const CalendarView = ({ loading, setLoading }) => {
 
                     </Box>
                     <Box flex={"5"} height={"70vh"} minW={deviceType > 0 ? "550px" : "675px"} overflowY={"scroll"} paddingBottom={"60px"}>
-                        <Calendar month={month} year={year} daySelected={daySelected} setDaySelected={setDaySelected} />
+                        <Calendar calendar={calendar} month={month} year={year} daySelected={daySelected} setDaySelected={setDaySelected} />
 
                     </Box>
                     <Box 
@@ -95,8 +91,7 @@ const CalendarView = ({ loading, setLoading }) => {
                         // flexDirection={"column"} 
                         // justifyContent={"space-between"}
                         >
-                        <CalendarSidebar daySelected={daySelected} month={month} year={year} />
-                        {/* <EventKey /> */}
+                        <CalendarSidebar daySelected={daySelected} calendar={calendar} />
                     </Box>
                 </Box>
             </Box>

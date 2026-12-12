@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getSchedule } from "../../../api/api.js";
+import { useLiveData } from "../../../hooks/useLiveData";
 import useMedia from "../../../hooks/useMedia.js";
 import { Box, Text, VStack, HStack, useColorMode } from "@chakra-ui/react";
 import { motion } from "framer-motion";
@@ -18,38 +18,22 @@ const Schedule = ({ overrideLunch, loading, setLoading }) => {
   const MotionBox = motion(Box);
   const mobile = useMedia(["(min-width: 750px)", "(max-width: 750px)"], [false, true]);
   const {settings } = useSettings();
-  const [schedule, setSchedule] = useState([]);
-  const [data, setData] = useState(null);
+  const { schedule: response, error } = useLiveData();
+  const data = response?.data;
+  const dayType = response?.type;
+  const schedule = (data?.data?.Type === "Special" ? data.ScheduleData?.data : data?.data) || [];
   const [lunchType, setLunchType] = useState(null);
-  const [dayType, setDayType] = useState(null);
-
-  const fetchSchedule = async () => {
-    const response = await getSchedule();
-    const data_parent = response.data;
-    setData(data_parent.data);
-    const data = data_parent.data;
-    console.log("Schedule data:", data_parent.type);
-
-    // Defensive checks for undefined
-    if (data && data.data) {
-      setSchedule(data.data.Type === "Special" ? data.ScheduleData?.data || [] : data.data);
-    } else {
-      setSchedule([]); // fallback to empty schedule
-    }
-
-    setDayType(data_parent.type);
-    setLoading(false);
-  };
 
   useEffect(() => {
-    fetchSchedule();
-  }, []);
+    if (response || error) setLoading(false);
+  }, [response, error, setLoading]);
 
   useEffect(() => {
     setLunchType(data?.type === "Royal" ? settings.royalDay : settings.grayDay);
   }, [settings]);
 
   if (loading) return null;
+  if (!response) return <Text textAlign="center">Failed to load schedule. Please try again later.</Text>;
 
   const renderTimeDisplay = (start, end, addDash = true, fontSize = "sm") => (
       <Text justifyContent={"flex-end"} fontSize={fontSize}>{start} {addDash ? "-" : ""} {end}</Text>

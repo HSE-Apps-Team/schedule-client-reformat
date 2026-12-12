@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import dayjs from "dayjs";
 import Flip from "./flip/flip.jsx";
 
-import { getClock } from "../../../api/api";
+import { useLiveData } from "../../../hooks/useLiveData";
 //import { use100vh } from "react-div-100vh";
 import useMedia from "../../../hooks/useMedia";
 
@@ -21,28 +21,19 @@ const Countdown = ({ loading, setLoading, view }) => {
     [false, true]
   );
   
-  const [endDate, setEndDate] = useState(dayjs().toISOString());
-  const [name, setName] = useState(null);
+  const { breakClock } = useLiveData();
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const clock = await getClock();
-        const { data } = clock;
-        setEndDate(dayjs(data.End_Date).toISOString());
-        setName(data.title);
-        setLoading(false);
-      } catch (error) {
-        console.error(error);
-      }
-    };
+    if (breakClock) setLoading(false);
+  }, [breakClock, setLoading]);
 
-    fetchData();
-  }, [setLoading]);
-
-  if (loading) {
+  if (loading || !breakClock) {
     return null;
   };
+
+  const name = breakClock.title;
+  const parsedEnd = dayjs(breakClock.End_Date);
+  const endDate = (parsedEnd.isValid() ? parsedEnd : dayjs()).toISOString();
 
   return (
     <Box display={"flex"} height={"100%"} flexDirection={"column"} justifyContent={"center"} paddingBottom={"200px"}>

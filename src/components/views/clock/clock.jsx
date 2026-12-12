@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import dayjs from "dayjs";
 import useMedia from "../../../hooks/useMedia";
 import Progress from "./progress.jsx";
-import { getSchedule } from "../../../api/api.js";
+import { useLiveData } from "../../../hooks/useLiveData";
 
 import { Box, Text, VStack, CircularProgress, Skeleton } from "@chakra-ui/react";
 import { useSettings } from "../../../hooks/useSettings";
@@ -47,17 +47,18 @@ const Clock = ({ loading, setLoading }) => {
   const mobile = useMedia(["(min-width: 750px)", "(max-width: 750px)"], [false, true]);
 
   // State
-  const [schedule, setSchedule] = useState(null);
   const [period, setPeriod] = useState(null);
   const [nextPeriod, setNextPeriod] = useState(null);
   const [currentTime, setCurrentTime] = useState(dayjs().valueOf()); // Keep this as state for re-renders
   const [status, setStatus] = useState(STATUS.LOADING);
-  const [noSchoolText, setNoSchoolText] = useState(null);
   const [lunchStatus, setLunchStatus] = useState(LUNCH_STATUS.NONE);
-  const [error, setError] = useState(null);
   const [remainingTime, setRemainingTime] = useState(null);
   const [nextEvent, setNextEvent] = useState(null);
-  const [day, setDay] = useState("blueDay");
+
+  // Shared data. This component never fetches, and the countdown below only uses the local clock.
+  const { schedule: response, error: loadError } = useLiveData();
+  const day = response?.data?.Type ?? "blueDay";
+  const error = !response && loadError ? "Failed to load schedule. Please try again later." : null;
 
   // Ref for tracking found next period (can keep, it's not hurting anything)
   const nextPeriodFoundRef = useRef(false);
@@ -72,7 +73,6 @@ const Clock = ({ loading, setLoading }) => {
 
     // Use a stable reference to day to prevent dependency issues
     const currentDay = day;
-    console.log(day)
     const isBlueDay = currentDay === "Royal";
 
     let type;
@@ -179,41 +179,21 @@ const Clock = ({ loading, setLoading }) => {
     }:${duration.seconds().toString().padStart(2, '0')}`;
   }, []);
 
-  // Fetch schedule data
-  const fetchSchedule = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await getSchedule();
-      const responseData = response.data;
-      let fetchedSchedule;
+  // Period times are stored without a date ("8:30 AM"), so work them out again when the date
+  // changes. Otherwise a tab left open overnight would count against yesterday's times.
+  const localDate = dayjs(currentTime).format("YYYY-MM-DD");
+  const schedule = useMemo(() => {
+    if (!response) return null; // not loaded yet
+    const data = response.data;
+    return processScheduleData(data?.Type === "Special" ? data.ScheduleData?.data : data?.data);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [response, localDate, processScheduleData]);
+  const noSchoolText = (response?.data?.Type === "Special" && response.data.EventData?.NoSchoolText) || null;
 
-      if (responseData?.data?.Type) {
-        console.log("Day:", responseData.data.Type);
-        setDay(responseData.data.Type);
-      }
-      
-
-      if (responseData?.data?.Type === "Special") {
-        const scheduleData = responseData.data.ScheduleData;
-        const eventData = responseData.data.EventData || {};
-        fetchedSchedule = scheduleData?.data || [];
-        setNoSchoolText(eventData.NoSchoolText || null);
-      } else {
-        fetchedSchedule = responseData?.data?.data || [];
-      }
-
-      const processedSchedule = processScheduleData(fetchedSchedule);
-      setSchedule(processedSchedule);
-      setError(null);
-    } catch (err) {
-      console.error("Failed to fetch schedule:", err);
-      setError("Failed to load schedule. Please try again later.");
-      setSchedule([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [processScheduleData, setLoading]); // `setLoading` is a stable React dispatch function, safe dependency.
-
+  // Hide the loading spinner once there is something to show
+  useEffect(() => {
+    if (response || loadError) setLoading(false);
+  }, [response, loadError, setLoading]);
 
   const getTitleText = useCallback((remaining, currentPeriod, currentTime) => {
     if (!currentPeriod) return `${formatTimeRemaining(remaining)} remaining`;
@@ -400,20 +380,6 @@ const Clock = ({ loading, setLoading }) => {
     }
     return "";
   }, [formatTimeRemaining, period, currentTime, status, nextEvent, getLunchStatus, userLunchType]); // currentTime is a dependency here
-
-  // Initial schedule data fetch on component mount
-  useEffect(() => {
-    let isMounted = true;
-    const initializeSchedule = async () => {
-      if (isMounted) {
-        await fetchSchedule();
-      }
-    };
-    initializeSchedule();
-    return () => {
-      isMounted = false;
-    };
-  }, [fetchSchedule]); // `WorkspaceSchedule` is a stable useCallback
 
   // Set up time interval update
   useEffect(() => {

@@ -1,16 +1,6 @@
 import {Text, Box} from "@chakra-ui/react";
-import {useState, useEffect} from "react";
-import { getEventTypes } from "../../../api/api";
 
-const EventKey = () => {
-    const [eventTypes, setEventTypes] = useState([]);
-
-    useEffect(() => {
-        getEventTypes()
-            .then(res => setEventTypes(res.data))
-            .catch(() => setEventTypes([]));
-    }, []);
-
+const EventKey = ({ eventTypes }) => {
     return (
         <Box 
             p={4} 
