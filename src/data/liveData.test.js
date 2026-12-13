@@ -4,6 +4,7 @@ import { getLiveData, getLiveVersion } from "../api/api";
 jest.mock("../api/api", () => ({ getLiveData: jest.fn(), getLiveVersion: jest.fn() }));
 
 const MINUTE = 60 * 1000;
+const NEXT_CHECK = 16 * MINUTE; // the poll interval plus the most jitter
 const START = new Date("2026-12-11T15:00:00Z");
 
 let hidden;
@@ -72,11 +73,11 @@ test("loads everything in one request, however many components use it", async ()
   expect(store.getSnapshot().data.version).toBe("v1");
 });
 
-test("makes at most 12 checks in an hour", async () => {
+test("makes at most 4 checks in an hour", async () => {
   await openPage();
   await advance(60 * MINUTE);
-  expect(requests()).toBeGreaterThanOrEqual(10);
-  expect(requests()).toBeLessThanOrEqual(13); // the first load plus 12
+  expect(requests()).toBeGreaterThanOrEqual(3);
+  expect(requests()).toBeLessThanOrEqual(5); // the first load plus 4
 });
 
 test("makes no requests while hidden, then checks once on return", async () => {
@@ -96,12 +97,18 @@ test("doesn't check on return if the last check was under a minute ago", async (
   expect(requests()).toBe(1);
 });
 
-test("downloads the data again only when the version changes", async () => {
-  const { store } = await openPage();
-  await advance(6 * MINUTE);
+test("doesn't download the data again if the version hasn't changed", async () => {
+  await openPage();
+  await advance(NEXT_CHECK);
+  expect(getLiveVersion).toHaveBeenCalledTimes(1);
   expect(getLiveData).toHaveBeenCalledTimes(1);
+});
+
+// One check only: the one after that is past WEATHER_MAX_AGE, which downloads everything anyway
+test("downloads the data again when the version changes", async () => {
+  const { store } = await openPage();
   server.version = "v2";
-  await advance(6 * MINUTE);
+  await advance(NEXT_CHECK);
   expect(getLiveData).toHaveBeenLastCalledWith("v2");
   expect(store.getSnapshot().data.version).toBe("v2");
 });
@@ -109,7 +116,7 @@ test("downloads the data again only when the version changes", async () => {
 test("ignores a cached version older than the data it has", async () => {
   const { store } = await openPage();
   server = { version: "v0", checkedAt: START.getTime() - MINUTE };
-  await advance(6 * MINUTE);
+  await advance(NEXT_CHECK);
   expect(getLiveData).toHaveBeenCalledTimes(1);
   expect(store.getSnapshot().data.version).toBe("v1");
 });
@@ -135,7 +142,7 @@ test("doesn't show yesterday's saved copy", async () => {
 test("keeps showing the data if a check fails", async () => {
   const { store } = await openPage();
   getLiveVersion.mockRejectedValue(new Error("offline"));
-  await advance(6 * MINUTE);
+  await advance(NEXT_CHECK);
   expect(store.getSnapshot()).toMatchObject({ data: { version: "v1" }, error: null });
 });
 

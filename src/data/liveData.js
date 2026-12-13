@@ -5,7 +5,7 @@ import { load, save } from "./storage";
 // Components read it with useLiveData. This file is the only place that fetches it.
 //
 // - The last response is saved in localStorage, so a reload shows it instantly.
-// - Every 5 minutes, while the tab is visible, it asks the API for the current version. It only
+// - Every 15 minutes, while the tab is visible, it asks the API for the current version. It only
 //   downloads the data again if the version changed. Either way a check is usually 1 request.
 // - Nothing is fetched while the tab is hidden.
 
@@ -13,7 +13,7 @@ const STORAGE_KEY = "liveData";
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 
-export const POLL_INTERVAL = 5 * MINUTE;
+export const POLL_INTERVAL = 15 * MINUTE;
 export const POLL_JITTER = MINUTE; // up to this much is added, so tabs don't all check at once
 export const RECENT = MINUTE; // on load or on return, skip the check if the last was this recent
 export const RETRY_INTERVAL = 30 * SECOND; // after a failure with nothing to show yet
